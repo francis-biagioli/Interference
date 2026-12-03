@@ -1,0 +1,216 @@
+---
+title: "Posterior_Prediction_Summary"
+author: "Francis Biagioli"
+date: "2026-12-02"
+output: html_document
+---
+
+```{r}
+library(dplyr)
+library(ggplot2)
+library(cowplot)
+```
+
+```{r}
+load('~/Documents/R/Interference_Submission/Revision_Files/Analysis/Inter_Regression_fits_Revision.RData')
+
+w_ah_post <- read.csv("~/Documents/R/Interference_Submission/Revision_Files/Analysis/w_ah_post.csv")
+w_ah_post <- w_ah_post[,-1]
+
+w_ah_post <- w_ah_post %>%
+  filter(Inter_ID != 38)
+
+wC_ahR_post <- read.csv("~/Documents/R/Interference_Submission/Revision_Files/Analysis/wC_ahR_predict.csv")
+
+wC_ahR_post <- cbind(
+  Inter_ID = setdiff(1:43, c(14, 25, 38)),
+  wC_ahR_post
+)
+
+# Remove studies 15 and 38 from w/ah
+w_ah_post <- w_ah_post %>%
+  filter(!Inter_ID %in% c(15, 38))
+
+# Remove study 15 from wC/ahR
+wC_ahR_post <- wC_ahR_post %>%
+  filter(Inter_ID != 15)
+
+```
+
+```{r}
+# Match predator taxa and reshape both datasets
+posterior_long <- bind_rows(
+  w_ah_post %>%
+    left_join(
+      forage_fits_abun %>% select(Inter_ID, Pred_group_1) %>% distinct(),
+      by = "Inter_ID"
+    ) %>%
+    pivot_longer(
+      cols = -c(Inter_ID, Pred_group_1),
+      values_to = "Value"
+    ) %>%
+    mutate(Metric = "w/ah"),
+
+  wC_ahR_post %>%
+    left_join(
+      forage_fits_abun %>% select(Inter_ID, Pred_group_1) %>% distinct(),
+      by = "Inter_ID"
+    ) %>%
+    pivot_longer(
+      cols = -c(Inter_ID, Pred_group_1),
+      values_to = "Value"
+    ) %>%
+    mutate(Metric = "wC/ahR")
+) %>%
+  mutate(Value = log(Value))
+```
+
+```{r}
+# Calculate overall and predator taxon-specific summaries
+posterior_summary_taxa <- posterior_long %>%
+  group_by(Metric, Pred_group_1) %>%
+  summarise(
+    Mean = mean(Value, na.rm = TRUE),
+    Median = quantile(Value, 0.5, na.rm = TRUE),
+    Lower_50_CrI = quantile(Value, 0.25, na.rm = TRUE),
+    Upper_50_CrI = quantile(Value, 0.75, na.rm = TRUE),
+    Lower_90_CrI = quantile(Value, 0.05, na.rm = TRUE),
+    Upper_90_CrI = quantile(Value, 0.95, na.rm = TRUE),
+    .groups = "drop"
+  )
+
+# Add overall summaries
+total_summary <- posterior_long %>%
+  group_by(Metric) %>%
+  summarise(
+    Mean = mean(Value, na.rm = TRUE),
+    Median = quantile(Value, 0.5, na.rm = TRUE),
+    Lower_50_CrI = quantile(Value, 0.25, na.rm = TRUE),
+    Upper_50_CrI = quantile(Value, 0.75, na.rm = TRUE),
+    Lower_90_CrI = quantile(Value, 0.05, na.rm = TRUE),
+    Upper_90_CrI = quantile(Value, 0.95, na.rm = TRUE),
+    .groups = "drop"
+  ) %>%
+  mutate(Pred_group_1 = "All taxa")
+
+# Combine summaries
+posterior_summary_taxa <- bind_rows(
+  total_summary,
+  posterior_summary_taxa
+) %>%
+  select(
+    Pred_group_1, Metric, Mean, Median,
+    Lower_50_CrI, Upper_50_CrI,
+    Lower_90_CrI, Upper_90_CrI
+  )
+
+posterior_summary_taxa
+```
+
+```{r}
+make_taxa_forest_plot <- function(metric, x_label, show_y = TRUE) {
+
+  plot_data <- posterior_summary_taxa %>%
+    filter(Metric == metric) %>%
+    mutate(
+      Pred_group_1 = factor(
+        Pred_group_1,
+        levels = c("All taxa", "Insect", "Crustacean", "Fish", "Arachnid")
+      )
+    )
+
+  ggplot(
+    plot_data,
+    aes(y = Pred_group_1, x = Median)
+  ) +
+
+    geom_segment(aes(
+      x = Lower_90_CrI,
+      xend = Upper_90_CrI,
+      yend = Pred_group_1
+    ),
+    linewidth = 0.8,
+    alpha = 0.6) +
+
+    geom_rect(aes(
+      ymin = as.numeric(Pred_group_1) - 0.35,
+      ymax = as.numeric(Pred_group_1) + 0.35,
+      xmin = Lower_50_CrI,
+      xmax = Upper_50_CrI,
+      fill = Pred_group_1
+    ),
+    alpha = 0.8,
+    inherit.aes = FALSE) +
+
+    geom_point(size = 3.5) +
+
+    geom_vline(
+      xintercept = 0,
+      linetype = 2,
+      linewidth = 1.5,
+      alpha = 0.8
+    ) +
+
+    scale_fill_manual(
+      values = c(
+        "All taxa" = "grey30",
+        "Insect" = "#1b9e77",
+        "Crustacean" = "#7570b3",
+        "Fish" = "#d95f02",
+        "Arachnid" = "#e7298a"
+      ),
+      name = "Predator taxon"
+    ) +
+    
+    scale_y_discrete() +
+
+    labs(
+      y = NULL,
+      x = x_label
+    ) +
+
+    theme_cowplot(font_size = 40) +
+
+    theme(
+      axis.text.y = if (show_y) element_text() else element_blank(),
+      axis.ticks.y = if (show_y) element_line() else element_blank()
+    )
+}
+
+# w/ah plot (show y-axis labels)
+w_ah_taxa_plot <- make_taxa_forest_plot(
+  metric = "w/ah",
+  x_label = "ln(w/ah)",
+  show_y = TRUE
+)
+
+# wC/ahR plot (hide y-axis labels)
+wC_ahR_taxa_plot <- make_taxa_forest_plot(
+  metric = "wC/ahR",
+  x_label = "ln(wC/ahR)",
+  show_y = FALSE
+)
+
+# Display plots
+w_ah_taxa_plot
+wC_ahR_taxa_plot
+```
+
+```{r}
+post_sum_plot_full <- ggarrange(
+  w_ah_taxa_plot,
+  wC_ahR_taxa_plot,
+  ncol = 2,
+  nrow = 1,
+  widths = c(1.5, 1),
+  common.legend = TRUE,
+  legend = "none",
+  labels = "AUTO",
+  font.label = list(size = 35)
+)
+```
+
+```{r}
+ggsave("~/Documents/R/Interference_Submission/Revision_Files/Plotting/posterior_sum_plot_full.png", post_sum_plot_full, width = 20, height = 10, dpi = 300)
+```
+
