@@ -154,7 +154,7 @@ STEP 7: Generate regression plots
 
 File: /Plotting/Inter_Plotting_Bolker_Abund_CI.Rmd
 
-- Creates and saves regression plots presented in the main text.
+- Creates and saves regression plots presented in the main text (Figures 1A & 1B and 2A & 2B).
 
 Required inputs:
 - Inter_Regression_fits.RData (from Step 7)
@@ -172,7 +172,25 @@ Required inputs:
 - w_ah_post.csv
 
 Outputs:
-- Forest plots used in the main text
+- Forest plots used in the main text (Figures 3A & 3B)
+
+----------------------------------------------------------------------
+STEP 9: Calculate posterior summaries and generate supplementary forest plots
+
+File: /Analysis/Posterior_Summary_Taxa_Revision.R
+
+- Calculates overall and predator taxon-specific posterior means, medians, and 50% and 90% credible intervals for the log-transformed per-capita (w/ah) and population-level (wC/ahR) interference-to-handling ratios.
+- Pools posterior estimates across all studies to calculate overall summaries and across studies within each predator taxonomic group to calculate taxon-specific summaries.
+- Generates forest plots displaying the posterior medians and 50% and 90% credible intervals for both ratios, including overall estimates across all studies.
+
+Required inputs:
+- Inter_Regression_fits_Revision.RData
+- w_ah_post.csv
+- wC_ahR_predict.csv
+
+Outputs:
+- Posterior summary table containing means, medians, and 50% and 90% credible intervals for overall and predator taxon-specific estimates (Table S2).
+- Supplementary forest plot of per-capita and population-level interference-to-handling ratios (Figure S3).
 
 ----------------------------------------------------------------------
 Required Package Information 
