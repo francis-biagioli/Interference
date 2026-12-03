@@ -1,7 +1,5 @@
 ---
 title: "Posterior_Prediction_Summary"
-author: "Francis Biagioli"
-date: "2026-12-02"
 output: html_document
 ---
 
@@ -12,15 +10,15 @@ library(cowplot)
 ```
 
 ```{r}
-load('~/Documents/R/Interference_Submission/Revision_Files/Analysis/Inter_Regression_fits_Revision.RData')
+load('~/R/Analysis/Inter_Regression_fits_Revision.RData')
 
-w_ah_post <- read.csv("~/Documents/R/Interference_Submission/Revision_Files/Analysis/w_ah_post.csv")
+w_ah_post <- read.csv("~/R/Analysis/w_ah_post.csv")
 w_ah_post <- w_ah_post[,-1]
 
 w_ah_post <- w_ah_post %>%
   filter(Inter_ID != 38)
 
-wC_ahR_post <- read.csv("~/Documents/R/Interference_Submission/Revision_Files/Analysis/wC_ahR_predict.csv")
+wC_ahR_post <- read.csv("~/R/Analysis/wC_ahR_predict.csv")
 
 wC_ahR_post <- cbind(
   Inter_ID = setdiff(1:43, c(14, 25, 38)),
@@ -211,6 +209,6 @@ post_sum_plot_full <- ggarrange(
 ```
 
 ```{r}
-ggsave("~/Documents/R/Interference_Submission/Revision_Files/Plotting/posterior_sum_plot_full.png", post_sum_plot_full, width = 20, height = 10, dpi = 300)
+ggsave("~/R/Plotting/posterior_sum_plot_full.png", post_sum_plot_full, width = 20, height = 10, dpi = 300)
 ```
 
